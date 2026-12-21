@@ -1,0 +1,25 @@
+# Goodix GXFP3288 / GXFP5187 SPI (TLS-PSK) — Huawei MateBook X (WT-W09)
+#
+# SPDX-License-Identifier: LGPL-2.1-or-later
+#
+# 1) Bind the spidev driver to the ACPI SPI device via driver_override.
+#    Load spidev first through the kmod builtin so /sys/bus/spi/drivers/spidev
+#    exists before the bind executes.
+ACTION=="add", SUBSYSTEM=="spi", ENV{MODALIAS}=="acpi:GXFP3288*", \
+    ATTR{driver_override}="spidev", \
+    RUN{builtin}+="kmod load spidev", \
+    RUN+="/bin/sh -c 'echo %k > /sys/bus/spi/drivers/spidev/bind || logger -t goodixtls bind spidev failed for %k'"
+
+ACTION=="add", SUBSYSTEM=="spi", ENV{MODALIAS}=="acpi:GXFP5187*", \
+    ATTR{driver_override}="spidev", \
+    RUN{builtin}+="kmod load spidev", \
+    RUN+="/bin/sh -c 'echo %k > /sys/bus/spi/drivers/spidev/bind || logger -t goodixtls bind spidev failed for %k'"
+
+# 2) Grant access to the resulting spidev node.
+ACTION=="add|change", SUBSYSTEM=="spidev", \
+    KERNELS=="spi-GXFP3288:00", \
+    TAG+="uaccess", MODE="0660", GROUP="plugdev"
+
+ACTION=="add|change", SUBSYSTEM=="spidev", \
+    KERNELS=="spi-GXFP5187:00", \
+    TAG+="uaccess", MODE="0660", GROUP="plugdev"

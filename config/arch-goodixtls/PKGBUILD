@@ -1,0 +1,45 @@
+pkgname=libfprint-goodixtls
+pkgver=1.94.5
+pkgrel=1
+pkgdesc='libfprint with Goodix GXFP3288/GXFP5187 SPI (TLS-PSK) support for Huawei MateBook X (WT-W09)'
+arch=('x86_64')
+url='https://github.com/Sigfrodr/libfprint-goodixtls'
+license=('LGPL-2.1-or-later')
+depends=('glib2' 'libgusb' 'libgudev' 'openssl>=3.0')
+makedepends=('meson' 'ninja' 'glib2-devel' 'pkgconf')
+provides=("libfprint=$pkgver" 'libfprint-2.so=2-64')
+conflicts=('libfprint')
+options=('!debug')
+source=()
+sha256sums=()
+
+prepare() {
+  rm -rf "$srcdir/libfprint"
+  cp -a "$startdir/../../libfprint" "$srcdir/libfprint"
+}
+
+build() {
+  meson setup "$srcdir/libfprint" "$srcdir/build" \
+    --prefix=/usr \
+    --buildtype=release \
+    -Ddrivers=goodixtls \
+    -Ddoc=false \
+    -Dgtk-examples=false \
+    -Dintrospection=false \
+    -Dudev_rules=disabled \
+    -Dudev_hwdb=disabled
+  meson compile -C "$srcdir/build"
+}
+
+package() {
+  DESTDIR="$pkgdir" meson install -C "$srcdir/build"
+
+  install -Dm644 "$startdir/../60-gxfp3288-goodixtls.rules" \
+    "$pkgdir/usr/lib/udev/rules.d/60-gxfp3288-goodixtls.rules"
+  install -Dm644 "$startdir/../goodixtls-spidev.conf" \
+    "$pkgdir/etc/modprobe.d/goodixtls-spidev.conf"
+  install -Dm644 "$startdir/../fprintd-goodixtls.conf" \
+    "$pkgdir/etc/systemd/system/fprintd.service.d/goodixtls.conf"
+  install -d "$pkgdir/etc/modules-load.d"
+  printf 'spidev\n' > "$pkgdir/etc/modules-load.d/goodixtls-spidev.conf"
+}

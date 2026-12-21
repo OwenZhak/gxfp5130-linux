@@ -129,6 +129,7 @@ default_drivers = [
 
     # SPI
     'elanspi',
+    'goodixtls',
 
     # eSPI (misc chardev)
     'gxfp',
@@ -161,6 +162,7 @@ driver_helper_mapping = {
     'aes4000' : [ 'aeslib', 'aes3k' ],
     'uru4000' : [ 'nss' ],
     'elanspi' : [ 'udev' ],
+    'goodixtls' : [ 'udev' ],
     'gxfp'    : [ 'udev' ],
     'virtual_image'          : [ 'virtual' ],
     'virtual_device'         : [ 'virtual' ],

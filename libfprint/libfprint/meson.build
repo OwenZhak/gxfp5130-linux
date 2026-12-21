@@ -142,6 +142,14 @@ driver_sources = {
     'fpcmoc' :
         [ 'drivers/fpcmoc/fpc.c' ],
 
+    'goodixtls' :
+        [
+            'drivers/goodixtls/goodixtls.c',
+            'drivers/goodixtls/config_pcap.c',
+            'drivers/goodixtls/goodix_sift.c',
+            'drivers/goodixtls/goodix_tls.c',
+        ],
+
     'gxfp' :
         [
             'drivers/gxfp.c',
@@ -247,6 +255,18 @@ deps = [
     gusb_dep,
     mathlib_dep,
 ] + optional_deps
+
+if 'goodixtls' in drivers
+    openssl_dep = dependency('openssl', version: '>= 3.0')
+    deps += [ openssl_dep ]
+    deps += declare_dependency(include_directories: [
+        include_directories('drivers/goodixtls'),
+    ])
+    drivers_cflags += cc.get_supported_arguments([
+        '-Wno-error=redundant-decls',
+        '-Wno-error=sign-compare',
+    ])
+endif
 
 if 'gxfp' in drivers
     mbedtls_dep = dependency('mbedtls')
