@@ -17,12 +17,35 @@ if [ "$FROM_BUILD" -eq 1 ]; then
   ldconfig
 fi
 
+# Detect the real fprintd binary path (Arch/Omarchy: /usr/lib/fprintd, Ubuntu: /usr/libexec/fprintd).
+FPRINTD_BIN=""
+for cand in /usr/lib/fprintd /usr/libexec/fprintd; do
+  if [ -x "$cand" ]; then
+    FPRINTD_BIN="$cand"
+    break
+  fi
+done
+if [ -z "$FPRINTD_BIN" ]; then
+  FPRINTD_BIN=$(command -v fprintd || true)
+fi
+[ -n "$FPRINTD_BIN" ] || { echo "fprintd binary not found (install fprintd)." >&2; exit 1; }
+
 # System configs for spidev buffer size, auto-load, udev binding, and fprintd cgroup.
 install -Dm644 "$ROOT/config/goodixtls-spidev.conf" /etc/modprobe.d/goodixtls-spidev.conf
 install -d /etc/modules-load.d
 printf 'spidev\n' > /etc/modules-load.d/goodixtls-spidev.conf
 install -Dm644 "$ROOT/config/60-gxfp3288-goodixtls.rules" /etc/udev/rules.d/60-gxfp3288-goodixtls.rules
-install -Dm644 "$ROOT/config/fprintd-goodixtls.conf" /etc/systemd/system/fprintd.service.d/goodixtls.conf
+
+install -d /etc/systemd/system/fprintd.service.d
+sed "s|^ExecStart=/usr/lib/fprintd --no-timeout|ExecStart=$FPRINTD_BIN --no-timeout|" \
+  "$ROOT/config/fprintd-goodixtls.conf" > /etc/systemd/system/fprintd.service.d/goodixtls.conf
+chmod 644 /etc/systemd/system/fprintd.service.d/goodixtls.conf
+
+# Unload out-of-tree diagnostic gxfp module if present (it holds the GPIO descriptors).
+if lsmod | grep -q '^gxfp '; then
+  echo "Unloading diagnostic gxfp module..."
+  rmmod gxfp
+fi
 
 # Load spidev with bufsiz >= 65536 (required for ~22 kB image frames).
 if [ -d /sys/module/spidev ]; then
@@ -46,6 +69,12 @@ systemctl daemon-reload
 for devpath in /sys/bus/spi/devices/spi-GXFP3288:* /sys/bus/spi/devices/spi-GXFP5187:*; do
   [ -e "$devpath" ] || continue
   devname=$(basename "$devpath")
+  if [ -e "$devpath/driver" ]; then
+    cur_drv=$(basename "$(readlink -f "$devpath/driver")")
+    if [ "$cur_drv" != "spidev" ]; then
+      echo "$devname" > "$devpath/driver/unbind"
+    fi
+  fi
   echo spidev > "$devpath/driver_override"
   if [ ! -e "$devpath/driver" ]; then
     echo "$devname" > /sys/bus/spi/drivers/spidev/bind
@@ -53,5 +82,11 @@ for devpath in /sys/bus/spi/devices/spi-GXFP3288:* /sys/bus/spi/devices/spi-GXFP
   echo "Bound $devname to spidev."
 done
 
-systemctl restart fprintd
-echo "goodixtls setup complete. Test with: fprintd-enroll && fprintd-verify"
+if ! systemctl restart fprintd; then
+  echo "ERROR: fprintd failed to restart." >&2
+  systemctl status fprintd --no-pager >&2 || true
+  journalctl -u fprintd -n 40 --no-pager >&2 || true
+  exit 1
+fi
+
+echo "goodixtls setup complete (fprintd=$FPRINTD_BIN). Test with: fprintd-enroll && fprintd-verify"

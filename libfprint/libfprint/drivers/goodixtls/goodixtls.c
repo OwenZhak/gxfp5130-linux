@@ -28,7 +28,9 @@
  */
 
 #define FP_COMPONENT "goodixtls"
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 
 #include <errno.h>
 #include <glib/gstdio.h>
@@ -583,8 +585,6 @@ gx_upload_config_and_reqtls (FpiDeviceGoodixTls *self)
 {
   gx_gpio_reset (self);
 
-  extern const guint8 CONFIG_PCAP[];
-  extern const gsize CONFIG_PCAP_LEN;
   gsize clen = CONFIG_PCAP_LEN;
   g_autofree guint8 *c = g_malloc (clen + 4);
   guint16 nn = clen + 1;

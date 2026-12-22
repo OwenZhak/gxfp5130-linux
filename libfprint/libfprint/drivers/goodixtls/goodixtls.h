@@ -103,6 +103,10 @@
  * press, kept roughly centred between the two. */
 #define GOODIX_FDT_ABS_MARGIN 24
 
+/* Sensor configuration blob (defined in config_pcap.c). */
+extern const guint8 CONFIG_PCAP[];
+extern const gsize CONFIG_PCAP_LEN;
+
 /* Frame checksum. */
 static inline guint8
 goodix_body_cksum (const guint8 *b, gsize n)

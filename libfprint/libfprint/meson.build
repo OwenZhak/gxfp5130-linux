@@ -265,6 +265,13 @@ if 'goodixtls' in drivers
     drivers_cflags += cc.get_supported_arguments([
         '-Wno-error=redundant-decls',
         '-Wno-error=sign-compare',
+        '-Wno-error=write-strings',
+        '-Wno-missing-declarations',
+        '-Wno-missing-prototypes',
+        '-Wno-nested-externs',
+        '-Wno-shadow',
+        '-Wno-switch-enum',
+        '-Wno-unused',
     ])
 endif
 

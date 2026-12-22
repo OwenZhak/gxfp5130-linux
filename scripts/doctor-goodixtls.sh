@@ -56,28 +56,61 @@ else
   fail "/dev/gpiochip0 missing"
 fi
 
-for cmd in meson ninja pkg-config gcc; do
+if [ -d "/usr/lib/modules/$(uname -r)/build" ]; then
+  ok "kernel headers available for $(uname -r)"
+else
+  warn "kernel headers missing for $(uname -r) (only needed for optional kernel-goodixtls/)"
+fi
+
+for cmd in meson ninja pkg-config gcc python3; do
   if command -v "$cmd" >/dev/null 2>&1; then
     ok "tool available: $cmd"
   else
-    warn "missing build tool: $cmd"
+    warn "missing tool: $cmd"
   fi
 done
 
 if command -v pkg-config >/dev/null 2>&1; then
-  for dep in glib-2.0 gusb gudev-1.0 openssl; do
+  for dep in glib-2.0 gio-2.0 gusb gudev-1.0; do
     if pkg-config --exists "$dep"; then
       ok "pkg-config dep available: $dep ($(pkg-config --modversion "$dep"))"
     else
       warn "missing pkg-config dep: $dep"
     fi
   done
+  if pkg-config --atleast-version=3.0 openssl; then
+    ok "pkg-config dep available: openssl ($(pkg-config --modversion openssl))"
+  elif pkg-config --exists openssl; then
+    fail "openssl >= 3.0 required, found $(pkg-config --modversion openssl)"
+  else
+    warn "missing pkg-config dep: openssl (>= 3.0)"
+  fi
 fi
 
-if [ -x /usr/lib/fprintd ] || command -v fprintd >/dev/null 2>&1; then
-  ok "fprintd installed"
+fprintd_bin=""
+for cand in /usr/lib/fprintd /usr/libexec/fprintd; do
+  if [ -x "$cand" ]; then
+    fprintd_bin="$cand"
+    break
+  fi
+done
+if [ -n "$fprintd_bin" ]; then
+  ok "fprintd installed: $fprintd_bin"
+elif command -v fprintd >/dev/null 2>&1; then
+  ok "fprintd installed: $(command -v fprintd)"
 else
   warn "fprintd not installed (sudo pacman -S fprintd)"
+fi
+
+libfp=$(ls /usr/lib/libfprint-2.so* 2>/dev/null | head -n 1 || true)
+if [ -n "$libfp" ]; then
+  if strings "$libfp" 2>/dev/null | grep -q 'GXFP3288'; then
+    ok "installed $libfp includes goodixtls (GXFP3288)"
+  else
+    warn "installed $libfp does not appear to include GXFP3288 goodixtls driver yet"
+  fi
+else
+  warn "libfprint-2.so not found in /usr/lib"
 fi
 
 printf '\nSummary: %d error(s), %d warning(s)\n' "$errors" "$warnings"

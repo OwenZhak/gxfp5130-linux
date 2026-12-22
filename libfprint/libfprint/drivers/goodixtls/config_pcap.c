@@ -21,7 +21,7 @@
  */
 
 /* Config capteur (trame 19 du pcap wireshark-goodix) — ouvre le gate. */
-#include <glib.h>
+#include "goodixtls.h"
 
 const gsize CONFIG_PCAP_LEN = 256;
 const guint8 CONFIG_PCAP[256] = {
